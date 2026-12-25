@@ -33,6 +33,7 @@ TOOLS = Path(__file__).resolve().parent
 if str(TOOLS) not in sys.path:
     sys.path.insert(0, str(TOOLS))
 
+import carcam  # noqa: E402
 import swf_title_extract as T  # noqa: E402
 from swf_car_extract import IDENT  # noqa: E402
 
@@ -143,6 +144,13 @@ SHADOW = "Garage Car root-shadow"
 
 DRIVE_FRAME = 806
 ROAD = 951
+# The girl climbing in (1149): in from one side (2-22) or the other (28-48),
+# then `censur`, 56-125. With BMW-CAM fitted 56 jumps to `cam_on` instead.
+GIRL_CLIPS = {
+    name + suffix: ([*climb, *rest], False)
+    for name, climb in (("ok", range(2, 23)), ("ok2", range(28, 49)))
+    for suffix, rest in (("", range(56, 126)), ("-cam", (56, *range(127, 203))))
+}
 HUD = 1231
 HUD_PARTS = {"en": 1214, "di": 1226, "kondom": 1230}
 # The ENERGI bar's inside, stage x from left to right (measured on the cut).
@@ -457,6 +465,7 @@ def render_all(art: Art) -> None:
     # The road and the HUD.
     art.stage("road", art.stage_draws(DRIVE_FRAME, only={ROAD}))
     hud = art.placement(DRIVE_FRAME, HUD)
+    carcam.render(art, DRIVE_FRAME)
     art.stage("hud", art.draws(HUD, hud, skip=set(HUD_PARTS.values())))
     for name, character in HUD_PARTS.items():
         for item in movie.sprite_display(HUD, 1):
@@ -877,7 +886,7 @@ def build_entities(art: Art) -> list[dict]:
     out.append(sheet_sprite("drive-car-volla", "Drive Car Volla", sheets["car-volla"], layer, "drive-car",
                             {"idle": ([1], False), "shout": (list(range(1, volla + 1)), False)}))
     out.append(sheet_sprite("drive-car-girl", "Drive Car Girl", sheets["car-pige"], layer + 1, "drive-car",
-                            {"idle": ([1], False), "ok": (list(range(2, 126)), False), "ok2": (list(range(28, 126)), False),
+                            {"idle": ([1], False), **GIRL_CLIPS,
                              "flipper": (list(range(206, 222)), False)}))
     out.append(child_sprite("drive-car-boom", "Drive Car Boom", objects["car-boom"], layer + 2, "drive-car", disabled=True))
 
@@ -900,6 +909,7 @@ def build_entities(art: Art) -> list[dict]:
     for key in ("cool", "girl-cool", "kill", "gold", "gold-2"):
         out.append(text(f"drive-pop-{key}", f"Drive Pop {key}", "drive", -1000, -1000, 22, [1.0, 1.0, 0.2, 1.0], 28, "center", template="{}"))
 
+    out.extend(carcam.entities(m, sys.modules[__name__], "drive"))
     out.append(stage_layer("drive-hud", "Drive HUD", layers["hud"]["png"], 30, "drive"))
     anchors = objects["hud-anchors"]
     # The ENERGI cover (1214) slides right over the bar under a mask, which
