@@ -138,6 +138,7 @@ jobs:
           test "$(find mujaffa/assets/generated/audio -name '*.wav' -o -name '*.mp3' | wc -l)" -eq 20
           grep -q 'assets/generated/audio/music-drive.wav' mujaffa/sindri.toml
           grep -q '"name": "Trip Hiscore List"' mujaffa/main.scene.json
+          test "$(find mujaffa/assets/generated/drive/png -name 'cam-film-?.sheet' | wc -l)" -eq 9
           grep -q '"script": "WorkshopPanelArt"' mujaffa/main.scene.json
           grep -q 'Game.get("workshop.view", 0.0)' mujaffa/scripts/garage.decay
           grep -q '"name": "Title Start"' mujaffa/title.scene.json

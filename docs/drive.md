@@ -75,10 +75,14 @@ handshake that starts a drive and reports it finished (1) or crashed (2).
   goes to the title. The e-mail field and the note that NRK resets the list are
   left out, as is the waiting page (653).
 
-**Left out:** the BMW-CAM clip (`carCam`, 1295) that plays during a pick-up:
-its nine clips are sex scenes. Buying BMW-CAM still gives its respekt. PRINT
-BILEN and the status screen's print, which used Flash's `printasbitmap`, are out
-too, and so is the promotion page (559) after the list.
+**BMW-CAM** (`carCam`, 1295) opens during a pick-up when it is fitted. The
+window, the seats in the bought fabric, the `[rec]` strip, the random choice of
+nine and the 48-frame length are the original's (`tools/carcam.py`). The nine
+films are not: the original's are sex scenes, and jokes play in their place.
+`carcam/README.md` says how to put other films in.
+
+**Left out:** PRINT BILEN and the status screen's print, which used Flash's
+`printasbitmap`, and the promotion page (559) after the list.
 
 The art is cut with masks ignored, so the HUD's ENERGI cover (1214), which
 slides under a mask in the original, is stretched over the bar instead.

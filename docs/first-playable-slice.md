@@ -90,13 +90,7 @@ original SWF evidence
        -> GitHub Pages
 ```
 
-## Still deliberately missing
+## Since then
 
-This is not yet the original driving game. Encounter behaviour, route traversal,
-energy effects, money rewards/costs, upgrades, repair behaviour and actual
-street-cred gains still need to be recovered and implemented. `respect` also
-remains unresolved as an initial value.
-
-Those gaps stay gaps until the SWF gives us an answer. Filling them with values
-that merely feel plausible would be quicker, and would also defeat the entire
-point of doing a parity remaster.
+The driving game, its economy and the end screens have been ported from the SWF.
+`docs/drive.md` describes them and lists what is still left out.

@@ -127,6 +127,9 @@ script DriveController {
     var pop_cool_text: Entity = null; var pop_girl_text: Entity = null; var pop_kill_text: Entity = null;
     var pop_gold_text: Entity = null; var pop_gold2_text: Entity = null;
 
+    // BMW-CAM (`carCam`, 1295): the film showing, 1 to 9, or 0.
+    var cam: Entity = null; var cam_film: f32 = 0.0;
+
     fn start() {
         this.root = World.find("Drive");
         this.stripes = World.find("Drive Stripes");
@@ -145,6 +148,7 @@ script DriveController {
         this.car_boom = World.find("Drive Car Boom");
         this.car_volla = World.find("Drive Car Volla");
         this.car_girl = World.find("Drive Car Girl");
+        this.cam = World.find("Drive Cam");
         this.moped = World.find("Drive Moped");
         this.moped_1 = World.find("Drive Moped 1");
         this.moped_2 = World.find("Drive Moped 2");
@@ -318,6 +322,7 @@ script DriveController {
     fn begin() {
         this.running = true;
         this.clock = 0.0;
+        close_cam();
         this.touch_down = false;
         this.want_greet = false;
         this.want_pick = false;
@@ -489,6 +494,7 @@ script DriveController {
         // `slut` (frame 807): the BMW blows up and `dø` runs out the game.
         if this.phase == 3.0 { return; }
         this.phase = 3.0;
+        close_cam();
         this.crash_ticks = 0.0;
         World.set_active(this.car_boom, true);
         this.marks = 0.0;
@@ -1022,8 +1028,12 @@ script DriveController {
                 this.dansk_pige = 0.5;
                 World.set_active(this.girl, false);
                 Audio.play("assets/generated/audio/girl-in.wav", 1.0);
-                if this.pick_area == 3.0 || this.pick_area == 4.0 { Animation.play(this.car_girl, "ok"); this.pick_hold = 124.0; }
-                else { Animation.play(this.car_girl, "ok2"); this.pick_hold = 98.0; }
+                // 1149: 21 frames in, then 70 of `censur`, or 77 with the camera.
+                var clip = "ok2";
+                if this.pick_area == 3.0 || this.pick_area == 4.0 { clip = "ok"; }
+                this.pick_hold = 91.0;
+                if Game.get("workshop.camera", 0.0) > 0.0 { clip = clip + "-cam"; this.pick_hold = 98.0; }
+                Animation.play(this.car_girl, clip);
             }
             this.pick = 32.0;
             return;
@@ -1031,7 +1041,13 @@ script DriveController {
         if f == 32.0 {
             // Stopped until the in-car clip calls `/pigemc.play()`.
             this.pick_hold = this.pick_hold - 1.0;
+            // `cam_on` (127) starts the film, which runs for 48 frames.
+            if this.pick_ok && Game.get("workshop.camera", 0.0) > 0.0 {
+                if this.pick_hold == 76.0 { open_cam(); }
+                if this.pick_hold == 28.0 { close_cam(); }
+            }
             if this.pick_hold > 0.0 { return; }
+            close_cam();
             Animation.play(this.car_girl, "idle");
             World.set_active(this.girl, true);
             this.girl_turn = this.girl_turn + 180.0;
@@ -1068,6 +1084,37 @@ script DriveController {
             return;
         }
         this.pick = f + 1.0;
+    }
+
+    // The seats in the picture wear what `indtraek` is in the workshop.
+    fn cam_seats(shown: bool) {
+        let fabric = Game.get("workshop.interior", 0.0);
+        var n = 0.0;
+        while n <= 3.0 {
+            var name = "0";
+            if n > 0.0 { name = digits(n); }
+            World.set_active(World.find("Drive Cam Back " + name), shown && n == fabric);
+            World.set_active(World.find("Drive Cam Front " + name), shown && n == fabric);
+            n = n + 1.0;
+        }
+    }
+
+    // `carmovie = random(9) + 1`.
+    fn open_cam() {
+        close_cam();
+        this.cam_film = random(9.0) + 1.0;
+        cam_seats(true);
+        World.set_active(this.cam, true);
+        World.set_active(World.find("Drive Cam Film " + digits(this.cam_film)), true);
+        Animation.restart(World.find("Drive Cam Film " + digits(this.cam_film) + " Art"));
+    }
+
+    fn close_cam() {
+        if this.cam_film == 0.0 { return; }
+        World.set_active(World.find("Drive Cam Film " + digits(this.cam_film)), false);
+        cam_seats(false);
+        World.set_active(this.cam, false);
+        this.cam_film = 0.0;
     }
 
     // `burner` (972): pushed back ten pixels a frame for nine frames, then
