@@ -54,6 +54,11 @@ script WorkshopState {
         Game.set("workshop.street_cred", this.street_cred);
     }
 
+    // 425 (`oldMoney`) rings whenever `penge` has gone down.
+    fn ring() {
+        Audio.play("assets/generated/audio/register.wav", 1.0);
+    }
+
     fn purchase(price: f32, cred: f32) -> bool {
         if this.free_purchases {
             this.street_cred = this.street_cred + cred;
@@ -61,6 +66,7 @@ script WorkshopState {
         }
         if this.money < price { return false; }
         this.money = this.money - price;
+        if price > 0.0 { ring(); }
         this.street_cred = this.street_cred + cred;
         return true;
     }
@@ -70,6 +76,7 @@ script WorkshopState {
         let spent = Game.get("trip.spent", 0.0);
         if earned != this.trip_earned || spent != this.trip_spent {
             this.money = max(this.money + (earned - this.trip_earned) - (spent - this.trip_spent), 0.0);
+            if spent > this.trip_spent { ring(); }
             this.trip_earned = earned;
             this.trip_spent = spent;
             publish();

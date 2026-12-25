@@ -22,26 +22,40 @@ Open the project from the Sindri checkout with:
 
 ```bash
 cd sindri2
-cargo run --package sindri-editor -- ../mujaffa-remaster
+cargo run --package sindri-editor -- ../mujaffa-build
 ```
 
 The project root is defined by `sindri.toml`; the editor discovers
 `main.scene.json`, project-local assets, Decay scripts and future Weave styles
 from that root.
 
-## Current playable parity slice
+## What is playable
 
-The current development slice is intentionally visualized with simple debug
-geometry rather than replacement art.
+The whole 2003 game plays from start to end, with its own art and sounds cut
+from the SWF:
 
-- `1`, `2`, `3` choose one of the three original level destinations.
-- `Space` advances route select -> run -> result -> route select.
-- `R` resets the game state.
+- the title with Mujaffa's welcome, and the instructions;
+- the workshop with all thirteen categories, the showroom, and repairs;
+- the route map and all three levels, then GAME OVER or the status screen;
+- a highscore list, kept on the player's own device.
 
-The slice already reproduces confirmed original initialization values, frame-794
-run resets/random encounter ranges and the five frame-529 street-cred status
-thresholds. See `docs/first-playable-slice.md` and `docs/parity-fixtures.md` for
-the evidence contract.
+In the drive: arrow keys steer, `Z` greets the cousin, `X` picks up the girl, `H`
+is the horn and `B` a burn-out. On a phone one finger steers, and taps on the
+cousin, the girl or the BMW do the same as `Z`, `X` and `H`; a double tap is `B`.
+
+`docs/drive.md` lists what differs from version 1.6 and what is left out, and
+`docs/sound.md` where each sound comes from.
+
+## Building it
+
+The repository holds the source, not the generated game. This makes a playable
+project in another folder (Python with `cairosvg` and Pillow, and `ffmpeg`):
+
+```bash
+tools/generate_runtime.sh ../mujaffa-build
+```
+
+Open that folder in the editor, or export it as the Pages workflow does.
 
 ## Engine pin
 

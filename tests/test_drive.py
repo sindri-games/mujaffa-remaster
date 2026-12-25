@@ -104,9 +104,12 @@ def test_touch_drives_through_the_keyboard_rules():
     assert "if steering() {" in DRIVE
     assert "clamp(this.touch_y - 70.0, 60.0, 440.0)" in DRIVE
     # Taps land on the same checks as Z, X and B.
-    assert 'let greet = Input.just_pressed("Z") || this.want_greet;' in DRIVE
-    assert 'let pick = Input.just_pressed("X") || this.want_pick;' in DRIVE
-    assert 'let burn = Input.just_pressed("B") || this.want_burn;' in DRIVE
+    assert 'if Input.just_pressed("Z") { this.want_greet = true; }' in DRIVE
+    assert DRIVE.count('this.want_greet = true;') == 2
+    assert 'if Input.just_pressed("X") { this.want_pick = true; }' in DRIVE
+    assert DRIVE.count('this.want_pick = true;') == 2
+    assert 'if Input.just_pressed("B") { this.want_burn = true; }' in DRIVE
+    assert DRIVE.count('this.want_burn = true;') == 2
 
 
 def test_small_buttons_grow_for_thumbs():
@@ -219,3 +222,12 @@ def test_ja_plays_the_drive_away_before_the_map():
     assert '"target": f"/Parity Car/{SHADOW}"' in INSTALLER
     showroom = (ROOT / "tools/install_showroom.py").read_text(encoding="utf-8")
     assert 'if Game.get("trip.car_driven", 0.0) > 0.0 {{ return; }}' in showroom
+
+
+def test_key_presses_survive_until_the_next_tick():
+    # `just_pressed` lasts one frame; the tick runs on every fifth.
+    from pathlib import Path
+    script = (Path(__file__).resolve().parents[1] / "scripts/drive_controller.decay").read_text(encoding="utf-8")
+    body = script[script.index("fn read_keys()"):script.index("fn steer()")]
+    assert script.count("Input.just_pressed(") == body.count("Input.just_pressed(") == 4
+    assert "read_keys();" in script[script.index("fn update(dt"):]

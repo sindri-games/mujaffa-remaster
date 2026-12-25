@@ -56,7 +56,7 @@ handshake that starts a drive and reports it finished (1) or crashed (2).
   above it, and the opposite arrow to brake when the BMW gets there. A tap
   (under 0.25 s, moving under 12 px) on the cousin greets him (Z), on the girl
   picks her up (X), and two taps within 0.35 s elsewhere are a burn-out (B).
-  The horn (H) is sound only and waits for the sounds to be cut.
+  A tap on the BMW sounds the horn (H).
 - The garage's `repair_car` dialogs (886) are cut from the SWF and wait for an
   answer: "respect" gives +15 on JA!, and its cross leaves `repairok` set so it
   asks again next time the workshop opens; "open" shows the bill as digit
@@ -67,12 +67,18 @@ handshake that starts a drive and reports it finished (1) or crashed (2).
   drives in, moved by the `Trip Arrival` sequence through 946's placements.
 - JA on the KJØR! dialog plays the drive-away (875 frames 2-50) as the
   `Trip Leave` sequence on the garage car, its shadow held still, then the map.
-- NESTE SIDE on the status screen goes back to the title, where 659 opened the
-  highscore list.
+- NESTE SIDE on the status screen (659) opens the highscore. Frames 616-694
+  asked NRK's server for the lowest score on the list and sent the name there;
+  that server is gone, so the five best are kept in the player's own save
+  (`hi.name.N`, `hi.cool.N`, `hi.money.N`). A score above the fifth asks for a
+  name on 625 (`workshop.view` 8); 635 (view 9) is the list, and its NESTE SIDE
+  goes to the title. The e-mail field and the note that NRK resets the list are
+  left out, as is the waiting page (653).
 
-**Not cut yet:** sounds and the horn, the burnout smoke, the pedestrian splat
-blood, the moped crash, the spoiler colour, BMW-CAM, the highscore list and
-PRINT BILEN.
+**Left out:** the BMW-CAM clip (`carCam`, 1295) that plays during a pick-up:
+its nine clips are sex scenes. Buying BMW-CAM still gives its respekt. PRINT
+BILEN and the status screen's print, which used Flash's `printasbitmap`, are out
+too, and so is the promotion page (559) after the list.
 
 The art is cut with masks ignored, so the HUD's ENERGI cover (1214), which
 slides under a mask in the original, is stretched over the bar instead.

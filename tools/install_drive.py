@@ -52,6 +52,8 @@ PAPER = "assets/generated/drive/png/paper.png"
 LIVE_VARIABLES = {
     "../:bil_cool", "../:cool", "../:penge", "../:tilbane", "../:level",
     "../../:penge", "../../:cool", "myStatus", "kort_rolllevel", "kort_rollstatus", "../:repair",
+    "spillerNavn", "spillerEpost",
+    *(f"{field}{row}" for field in ("navn", "score", "penge") for row in range(1, 6)),
 }
 
 # Map states: main-timeline frame -> (district button, next state, district, level).
@@ -81,6 +83,28 @@ GAME_OVER = 523
 GAME_OVER_BUTTON = 656
 STATUS = {1: 530, 2: 534, 3: 539, 4: 544, 5: 549}
 STATUS_BUTTONS = (659, 660)
+
+# The highscore: 659 on the status screen opens 616, which asked NRK's server
+# whether the score made the list. 625 takes the name, 635 is the list. The
+# server is long gone, so the five best are kept in the player's own save. That
+# leaves out the e-mail field (822 "Epost:", 823), the note that NRK resets the
+# list now and then (857), and the header's PENGER/CRED line, which the status
+# screen has just shown.
+HISCORE_ENTRY = 625
+HISCORE_LIST = 635
+HISCORE_SEND = 821
+HISCORE_NEXT = 864
+HISCORE_FACE = 863
+HISCORE_ROWS = 5
+HISCORE_SKIP = {7, 803, 804, 805, 806, 807, 822, 823, 857}
+
+# Drive effects. 972 (`burner`) is tyre marks and smoke by tyre width, 1007 the
+# splat the cousin, the girl and the pedestrians share, and 1159 frames 2-6 the
+# moped going up in smoke.
+BURNER = 972
+BURNER_MARKS = 970
+SPLAT = 1007
+MOPED_BOOM = range(2, 7)
 
 # Frame 740: sprite 300 (`afslut`) holds the "Skal vi cruise?" dialog.
 CRUISE_FRAME = 740
@@ -189,6 +213,22 @@ class Art:
             raise SystemExit(f"{name} draws nothing")
         view = (box[0] - pad, box[2] - pad, box[1] - box[0] + 2 * pad, box[3] - box[2] + 2 * pad)
         entry = self._png(draws, view, name)
+        self.manifest["objects"][name] = entry
+        return entry
+
+    def masked(self, name: str, draws, mask, pad: float = 1.0) -> dict:
+        """An object seen only through its clip's mask shape."""
+        from PIL import Image, ImageChops
+
+        box = T._bounds(mask, self.shapes, self.movie.extents)
+        view = (box[0] - pad, box[2] - pad, box[1] - box[0] + 2 * pad, box[3] - box[2] + 2 * pad)
+        entry = self._png(draws, view, name)
+        window = self._png(mask, view, f"{name}-mask")
+        paths = [self.project / item["png"] for item in (entry, window)]
+        picture, cover = (Image.open(path).convert("RGBA") for path in paths)
+        picture.putalpha(ImageChops.multiply(picture.getchannel("A"), cover.getchannel("A")))
+        picture.save(paths[0])
+        paths[1].unlink()
         self.manifest["objects"][name] = entry
         return entry
 
@@ -401,6 +441,19 @@ def render_all(art: Art) -> None:
     for index, button in enumerate(STATUS_BUTTONS):
         art.manifest["buttons"][f"status-{index}"] = art.button_rect(STATUS[1], button)
 
+    # The highscore's two pages, and the status face each row can show.
+    art.stage("hiscore-entry", art.stage_draws(HISCORE_ENTRY, HISCORE_SKIP))
+    art.manifest["buttons"]["hiscore-send"] = art.button_rect(HISCORE_ENTRY, HISCORE_SEND)
+    art.stage("hiscore-list", art.stage_draws(HISCORE_LIST, HISCORE_SKIP | {HISCORE_FACE}))
+    art.manifest["buttons"]["hiscore-next"] = art.button_rect(HISCORE_LIST, HISCORE_NEXT)
+    faces = [item["matrix"] for item in movie.main_display(HISCORE_LIST) if item.get("character") == HISCORE_FACE]
+    art.manifest["hiscore_faces"] = [[round(matrix[4], 3), round(matrix[5], 3)] for matrix in faces]
+    for tier, frame in enumerate(face_frames(movie), start=1):
+        matrix = linear(faces[0])
+        window = next(item for item in movie.sprite_display(HISCORE_FACE, frame) if "clip_depth" in item)
+        art.masked(f"face-{tier}", art.draws(HISCORE_FACE, matrix, {HISCORE_FACE: frame}),
+                   art.draws(window["character"], T.mul(matrix, window["matrix"])))
+
     # The road and the HUD.
     art.stage("road", art.stage_draws(DRIVE_FRAME, only={ROAD}))
     hud = art.placement(DRIVE_FRAME, HUD)
@@ -428,6 +481,15 @@ def render_all(art: Art) -> None:
     art.object("junction", art.draws(959, placed(959)))
     art.object("condom", art.draws(975, placed(975)))
     art.object("gold", art.draws(436, placed(1306)))
+    marks = next(item for item in movie.sprite_display(BURNER, 4) if item.get("character") == BURNER_MARKS)
+    for n in range(1, 5):
+        # Cut opaque: the clip's 80% is the sprite's tint, which then fades.
+        art.object(f"burner-{n}", art.draws(BURNER_MARKS, T.mul(placed(BURNER), marks["matrix"]), {BURNER_MARKS: n}))
+    for name, character, frame in (("cousin", 1081, 73), ("girl", 1090, 13)):
+        art.object(f"splat-{name}", art.draws(character, placed(character), {character: frame, SPLAT: 2}))
+    walker = next(item for item in movie.sprite_display(1072, 1) if item.get("character"))
+    blod = next(int(f) for f, names in _labels(movie, walker["character"]).items() if "blod" in names)
+    art.object("splat-person", art.draws(walker["character"], T.mul(placed(1072), walker["matrix"]), {walker["character"]: blod, SPLAT: 2}))
 
     # The cousin (1081) and the girl (1090): every frame, so the walk, the
     # greeting, the "hej" variant and the splat play as authored.
@@ -495,6 +557,8 @@ def render_all(art: Art) -> None:
     domi = placed(1159)
     for look in (1, 2, 3):
         art.object(f"moped-{look}", art.draws(1159, domi, {1157: look}))
+    for frame in MOPED_BOOM:
+        art.object(f"moped-boom-{frame - 1}", art.draws(1159, domi, {1159: frame}))
     for district, label in CAR_LABELS.items():
         cars = [item for item in movie.sprite_display(1197, label) if item.get("character")]
         child = cars[0]["character"]
@@ -510,6 +574,19 @@ def render_all(art: Art) -> None:
         people = [item for item in movie.sprite_display(1072, label) if item.get("character")]
         local = T.mul(placed(1072), people[0].get("matrix", IDENT))
         art.object(f"person-{_slug(district)}", art.draws(people[0]["character"], local))
+
+
+def face_frames(movie) -> list[int]:
+    """863's settled frame for each status tier: where each new face appears."""
+    frames, shown = [], None
+    for frame in range(1, sprite_frames(movie, HISCORE_FACE) + 1):
+        here = [item.get("character") for item in movie.sprite_display(HISCORE_FACE, frame)]
+        if here and here != shown:
+            frames.append(frame)
+        shown = here or shown
+    if len(frames) != len(STATUS):
+        raise SystemExit(f"clip {HISCORE_FACE} has faces at {frames}, not one per status")
+    return frames
 
 
 def _labels(movie, character: int) -> dict:
@@ -723,6 +800,31 @@ def build_entities(art: Art) -> list[dict]:
                           template="Du fikk {} street cred points."))
     out.append(hit_button("trip-status-go", "Status Go", "OK", "trip-status"))
 
+    # The highscore: the name page (view 8) and the list (view 9).
+    out.append({"id": "trip-hiscore-entry", "name": "Trip Hiscore Entry", "parent": "trip", "disabled": True, "transform_3d": transform()})
+    out.append(stage_layer("trip-hiscore-entry-paper", "Hiscore Entry Paper", PAPER, 0, "trip-hiscore-entry"))
+    out.append(stage_layer("trip-hiscore-entry-art", "Hiscore Entry Art", layers["hiscore-entry"]["png"], 1, "trip-hiscore-entry"))
+    name_field = next(f for f in m["fields"]["hiscore-entry"] if f["variable"] == "spillerNavn")
+    out.append(field_text("trip-hiscore-name", "Hiscore Name", "trip-hiscore-entry", name_field, 5))
+    name_input = hit_button("trip-hiscore-input", "Hiscore Input", "Navn", "trip-hiscore-entry")
+    del name_input["components"]["sindri.ui.button"]
+    name_input["components"]["sindri.ui.text_input"] = {"label": "Navn", "value": "", "placeholder": "<skriv her>", "max_length": 12}
+    out.append(name_input)
+    out.append(hit_button("trip-hiscore-send", "Hiscore Send", "SEND HI-SCORE", "trip-hiscore-entry"))
+    out.append({"id": "trip-hiscore-list", "name": "Trip Hiscore List", "parent": "trip", "disabled": True, "transform_3d": transform()})
+    out.append(stage_layer("trip-hiscore-list-paper", "Hiscore List Paper", PAPER, 0, "trip-hiscore-list"))
+    out.append(stage_layer("trip-hiscore-list-art", "Hiscore List Art", layers["hiscore-list"]["png"], 1, "trip-hiscore-list"))
+    for field in m["fields"]["hiscore-list"]:
+        kind, row = field["variable"][:-1], field["variable"][-1]
+        label = {"navn": "Name", "score": "Cred", "penge": "Money"}[kind]
+        out.append(field_text(f"trip-hiscore-{label.lower()}-{row}", f"Hiscore {label} {row}", "trip-hiscore-list", field, 5,
+                              template=None if kind == "navn" else "{}"))
+    for row, (x, y) in enumerate(m["hiscore_faces"], start=1):
+        out.append(anchor(f"trip-hiscore-face-{row}", f"Hiscore Face {row}", "trip-hiscore-list", x, y))
+        for tier in STATUS:
+            out.append(child_sprite(f"trip-hiscore-face-{row}-{tier}", f"Hiscore Face {row} {tier}", objects[f"face-{tier}"], 5, f"trip-hiscore-face-{row}", disabled=True))
+    out.append(hit_button("trip-hiscore-next", "Hiscore Next", "NESTE SIDE", "trip-hiscore-list"))
+
     # The drive.
     out.append({"id": "drive", "name": "Drive", "parent": "trip", "disabled": True, "transform_3d": transform()})
     out.append(stage_layer("drive-road", "Drive Road", layers["road"]["png"], 1, "drive"))
@@ -733,11 +835,18 @@ def build_entities(art: Art) -> list[dict]:
     out.append(child_sprite("drive-crossing-art", "Drive Crossing Art", objects["crossing"], 3, "drive-crossing"))
     out.append(anchor("drive-junction", "Drive Junction", "drive"))
     out.append(child_sprite("drive-junction-art", "Drive Junction Art", objects["junction"], 4, "drive-junction"))
+    out.append(anchor("drive-burner", "Drive Burner", "drive"))
+    for n in range(1, 5):
+        out.append(child_sprite(f"drive-burner-{n}", f"Drive Burner {n}", objects[f"burner-{n}"], 5, "drive-burner", disabled=True))
     out.append(anchor("drive-condom", "Drive Condom", "drive"))
     out.append(child_sprite("drive-condom-art", "Drive Condom Art", objects["condom"], 6, "drive-condom"))
     out.append(anchor("drive-person", "Drive Person", "drive"))
     for district in DISTRICTS:
         out.append(child_sprite(f"drive-person-{_slug(district)}", f"Drive Person {district}", objects[f"person-{_slug(district)}"], 7, "drive-person", disabled=True))
+    # The splat lies where whoever was hit stood, in their own depth.
+    for name, layer in (("person", 7), ("cousin", 8), ("girl", 9)):
+        out.append(anchor(f"drive-splat-{name}", f"Drive Splat {name}", "drive"))
+        out.append(child_sprite(f"drive-splat-{name}-art", f"Drive Splat {name} Art", objects[f"splat-{name}"], layer, f"drive-splat-{name}"))
     out.append(anchor("drive-cousin", "Drive Cousin", "drive"))
     out.append(sheet_sprite("drive-cousin-art", "Drive Cousin Art", sheets["cousin"], 8, "drive-cousin",
                             {"walk": (list(range(1, 12)), True), "greet": (list(range(14, 42)), False),
@@ -778,6 +887,8 @@ def build_entities(art: Art) -> list[dict]:
     out.append(anchor("drive-moped", "Drive Moped", "drive"))
     for look in (1, 2, 3):
         out.append(child_sprite(f"drive-moped-{look}", f"Drive Moped {look}", objects[f"moped-{look}"], 26, "drive-moped", disabled=look != 1))
+    for n in range(1, len(MOPED_BOOM) + 1):
+        out.append(child_sprite(f"drive-moped-boom-{n}", f"Drive Moped Boom {n}", objects[f"moped-boom-{n}"], 26, "drive-moped", disabled=True))
     out.append(anchor("drive-traffic", "Drive Traffic", "drive"))
     for district, info in m["traffic"].items():
         for n in info["looks"] + list(range(info["boom"], info["boom"] + 5)):

@@ -48,6 +48,14 @@ script Title {
     var play_over: Entity = null;
     var play_down: Entity = null;
 
+    // Frame 20 (`velkommen`) loops the music and starts Mujaffa's welcome, ten
+    // frames into the performance the arm and the mouth play from frame 10.
+    // A browser stays silent until it is touched, so there the first touch
+    // starts the welcome over, this time out loud.
+    var speech_in: f32 = 0.0;
+    var restart_in: f32 = 0.0;
+    var heard: bool = false;
+
     fn start() {
         this.title_screen = World.find("Title Backdrop");
         this.page_1 = World.find("Instructions Page 1");
@@ -87,6 +95,40 @@ script Title {
 
         layout();
         show(0.0);
+        this.heard = Game.can_quit || Game.get("title.heard", 0.0) > 0.0;
+        if this.heard { welcome(); }
+    }
+
+    fn welcome() {
+        Audio.stop_all();
+        Audio.loop("assets/generated/audio/music-title.wav", 1.0);
+        Animation.restart(this.arm);
+        Animation.restart(this.mouth);
+        this.speech_in = 10.0 / 12.0;
+    }
+
+    fn voice(dt: f32) {
+        if !this.heard && (Pointer.just_released("Left") || Action.last_pressed() != "") {
+            this.heard = true;
+            Game.set("title.heard", 1.0);
+            // Leave the browser a moment to wake its sound.
+            this.restart_in = 0.2;
+        }
+        if this.restart_in > 0.0 {
+            this.restart_in = this.restart_in - dt;
+            if this.restart_in <= 0.0 { welcome(); }
+        }
+        if this.speech_in > 0.0 {
+            this.speech_in = this.speech_in - dt;
+            if this.speech_in <= 0.0 { Audio.play("assets/generated/audio/welcome.mp3", 1.0); }
+        }
+    }
+
+    // `gotoGame`: `stopAllSounds`, then the arrival.
+    fn go() {
+        Audio.stop_all();
+        Game.set("title.heard", 1.0);
+        Scene.go("main.scene.json");
     }
 
     fn place(control: Entity, x: f32, y: f32, w: f32, h: f32, unit: f32) {
@@ -143,6 +185,7 @@ script Title {
 
     fn update(dt: f32) {
         layout();
+        voice(dt);
 
         draw_control(this.begin, this.begin_up, this.begin_over, this.begin_down, this.page == 0.0);
         draw_control(this.guide, this.guide_up, this.guide_over, this.guide_down, this.page == 0.0);
@@ -157,7 +200,7 @@ script Title {
             // mouse and touch even when a host does not produce a UI click.
             if Ui.is_pressed(this.begin) ||
                (Pointer.just_pressed("Left") && pointer_hits(this.begin)) {
-                Scene.go("main.scene.json");
+                go();
                 return;
             }
             if Ui.is_pressed(this.guide) {
@@ -172,7 +215,7 @@ script Title {
             }
             if Ui.is_pressed(this.play) ||
                (this.page == 5.0 && Pointer.just_pressed("Left") && pointer_hits(this.play)) {
-                Scene.go("main.scene.json");
+                go();
                 return;
             }
         }

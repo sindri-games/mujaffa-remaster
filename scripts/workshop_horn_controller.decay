@@ -6,6 +6,13 @@ script WorkshopHornController {
   this.multitone=World.find("Workshop Horn 2");
   Game.set("workshop.horn",this.fitted);
  }
+ // 890 (`horn`): horn1 is the standard one, horn2 the compressor, horn3 the
+ // multitone.
+ fn honk(value:f32) {
+  if value==1.0 { Audio.play("assets/generated/audio/horn-2.wav",1.0); }
+  else if value==2.0 { Audio.play("assets/generated/audio/horn-3.wav",1.0); }
+  else { Audio.play("assets/generated/audio/horn-1.wav",1.0); }
+ }
  fn ask(value:f32) {
   if this.pending>0.0 || this.fitted==value { return; }
   this.ticket=Game.get("workshop.buy.ticket",0.0)+1.0;
@@ -34,9 +41,11 @@ script WorkshopHornController {
  fn update(dt:f32) {
   layout_controls();
   if this.pending>0.0 && Game.get("workshop.buy.settled",0.0)==this.ticket {
-   if Game.get("workshop.buy.granted",0.0)>0.0 { this.fitted=this.pending; Game.set("workshop.horn",this.fitted); }
+   if Game.get("workshop.buy.granted",0.0)>0.0 { this.fitted=this.pending; Game.set("workshop.horn",this.fitted); honk(this.fitted); }
    this.pending=0.0;
   }
+  // 361: opening BÅT-HORN sounds the one that is fitted.
+  if Game.get("workshop.horn.honk",0.0)>0.0 { Game.set("workshop.horn.honk",0.0); honk(this.fitted); }
   let showing=Game.get("workshop.category",0.0)==11.0;
   let request=Game.get("workshop.horn.request",0.0);
   if request>0.0 {
