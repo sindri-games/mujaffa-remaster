@@ -176,7 +176,7 @@ jobs:
       - name: Build Sindri browser host
         if: steps.player-cache.outputs.cache-hit != 'true'
         working-directory: sindri2
-        # The second is what phones without WebGPU play; nobody else loads it.
+        # The second is for browsers without WebGPU, and draws with WebGL2.
         run: |
           wasm-pack build crates/sindri-player --target web --release --out-dir pkg --no-opt
           wasm-pack build crates/sindri-player --target web --release --out-dir pkg/webgl --no-opt -- --features webgl
@@ -229,12 +229,13 @@ jobs:
         run: |
           mkdir -p target/render-artifacts
           SINDRI_EXPECT_ASSETS=1 SINDRI_EXPECT_ASSET_KINDS=scene,script,texture,audio SINDRI_BASE_PATH=/mujaffa-remaster/ node scripts/browser/smoke.mjs target/mujaffa-pages target/render-artifacts/mujaffa.png
+          SINDRI_WEBGL2=1 SINDRI_EXPECT_ASSETS=1 SINDRI_EXPECT_ASSET_KINDS=scene,script,texture,audio SINDRI_BASE_PATH=/mujaffa-remaster/ node scripts/browser/smoke.mjs target/mujaffa-pages target/render-artifacts/mujaffa-webgl2.png
       - name: Upload browser capture
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: mujaffa-browser-capture
-          path: sindri2/target/render-artifacts/mujaffa.png
+          path: sindri2/target/render-artifacts/
           if-no-files-found: warn
           retention-days: 14
       - name: Configure GitHub Pages
