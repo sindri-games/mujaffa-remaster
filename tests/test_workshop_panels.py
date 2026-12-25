@@ -63,3 +63,12 @@ def test_buttons_sit_on_the_original_rects():
 def test_pages_installs_the_panels_last():
     workflow = (ROOT / ".github/workflows/pages.yml").read_text(encoding="utf-8")
     assert workflow.index("install_drive.py") < workflow.index("install_workshop_panels.py")
+
+
+def test_state_pictures_leave_with_the_workshop():
+    # They hang from no view, so an open category must not show over the map.
+    from pathlib import Path
+    script = (Path(__file__).resolve().parents[1] / "scripts/workshop_panel_art.decay").read_text(encoding="utf-8")
+    calls = [line for line in script.splitlines() if line.strip().startswith('clip("')]
+    assert len(calls) == 16
+    assert all("garage &&" in line or "shown &&" in line for line in calls)

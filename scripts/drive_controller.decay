@@ -99,7 +99,17 @@ script DriveController {
     var crash_ticks: f32 = 0.0;
     var exit_loops: f32 = 0.0;
 
+    // Marks and smoke from a burn-out (`burner`), and the splats (`blod`):
+    // 0 when idle, else the clip's frame.
+    var marks: f32 = 0.0; var marks_x: f32 = 0.0; var marks_y: f32 = 0.0;
+    var person_blod: f32 = 0.0; var cousin_blod: f32 = 0.0; var girl_blod: f32 = 0.0;
+    var want_horn: bool = false;
+
     // ---- entities --------------------------------------------------------
+    var burner: Entity = null; var burner_art: Entity = null;
+    var splat_person: Entity = null; var splat_person_art: Entity = null;
+    var splat_cousin: Entity = null; var splat_cousin_art: Entity = null;
+    var splat_girl: Entity = null; var splat_girl_art: Entity = null;
     var root: Entity = null;
     var stripes: Entity = null; var crossing: Entity = null; var junction: Entity = null;
     var condom: Entity = null; var gold: Entity = null; var gold2: Entity = null;
@@ -140,6 +150,13 @@ script DriveController {
         this.moped_2 = World.find("Drive Moped 2");
         this.moped_3 = World.find("Drive Moped 3");
         this.traffic = World.find("Drive Traffic");
+        this.burner = World.find("Drive Burner");
+        this.splat_person = World.find("Drive Splat person");
+        this.splat_person_art = World.find("Drive Splat person Art");
+        this.splat_cousin = World.find("Drive Splat cousin");
+        this.splat_cousin_art = World.find("Drive Splat cousin Art");
+        this.splat_girl = World.find("Drive Splat girl");
+        this.splat_girl_art = World.find("Drive Splat girl Art");
         this.hud_en = World.find("Drive HUD en");
         this.hud_di = World.find("Drive HUD di");
         this.hud_condoms = World.find("Drive HUD kondom Art");
@@ -253,8 +270,14 @@ script DriveController {
         show_traffic(this.traffic_look);
     }
 
+    // `domi` (1159) frames 2-6: the five puffs a hit moped goes up in.
+    fn show_moped_boom(puff: f32) {
+        one_of("Drive Moped Boom ", 5.0, puff);
+    }
+
+    // Look 0 hides the moped without forgetting which one it is.
     fn show_moped(look: f32) {
-        this.moped_look = look;
+        if look > 0.0 { this.moped_look = look; }
         World.set_active(this.moped_1, look == 1.0);
         World.set_active(this.moped_2, look == 2.0);
         World.set_active(this.moped_3, look == 3.0);
@@ -299,6 +322,8 @@ script DriveController {
         this.want_greet = false;
         this.want_pick = false;
         this.want_burn = false;
+        this.want_horn = false;
+        this.marks = 0.0; this.person_blod = 0.0; this.cousin_blod = 0.0; this.girl_blod = 0.0;
         this.tick = 0.0;
         this.phase = 0.0;
         this.phase_ticks = 0.0;
@@ -367,7 +392,8 @@ script DriveController {
         World.set_active(World.find("Drive Person BISLETT"), false);
         World.set_active(World.find("Drive Person FROGNER"), false);
         World.set_active(World.find("Drive Person HOLMENKOLLEN"), false);
-        World.set_active(World.find(person_entity(this.district)), true);
+        this.person_art = World.find(person_entity(this.district));
+        World.set_active(this.person_art, true);
         place(people, this.person_x, this.person_y);
 
         Ui.set_text(this.intro_name, district_name(this.district));
@@ -390,6 +416,9 @@ script DriveController {
     // windscreen trinket, each a frame of its own child clip.
     fn dress_car() {
         one_of("Drive Car hjul ", 4.0, Game.get("workshop.tyres", 0.0) + 1.0);
+        // The burner's `daek` clip: wider tyres leave wider marks.
+        one_of("Drive Burner ", 4.0, Game.get("workshop.tyres", 0.0) + 1.0);
+        this.burner_art = World.find("Drive Burner " + digits(Game.get("workshop.tyres", 0.0) + 1.0));
         one_of("Drive Car vinduer ", 4.0, Game.get("workshop.windows", 0.0) + 1.0);
         one_of("Drive Car soltag ", 2.0, Game.get("workshop.sunroof", 0.0) + 1.0);
         one_of("Drive Car heks ", 5.0, Game.get("workshop.spoiler", 0.0) + 1.0);
@@ -448,6 +477,11 @@ script DriveController {
         if t >= 110.0 {
             this.phase = 1.0;
             this.phase_ticks = 0.0;
+            // 1330: without a woofer frame 3 plays the music under a 57%
+            // envelope; any woofer goes to frame 5 and plays it in full.
+            var volume = 0.57;
+            if Game.get("workshop.audio.woofer", 0.0) > 0.0 { volume = 1.0; }
+            Audio.loop("assets/generated/audio/music-drive.wav", volume);
         }
     }
 
@@ -457,6 +491,20 @@ script DriveController {
         this.phase = 3.0;
         this.crash_ticks = 0.0;
         World.set_active(this.car_boom, true);
+        this.marks = 0.0;
+        sound_crash();
+    }
+
+    fn sound_crash() {
+        Audio.play("assets/generated/audio/crash.wav", 1.0);
+    }
+
+    // `hornlyd` (1328): the horn the workshop fitted.
+    fn sound_horn() {
+        let horn = Game.get("workshop.horn", 0.0);
+        if horn == 1.0 { Audio.play("assets/generated/audio/horn-2.wav", 1.0); }
+        else if horn == 2.0 { Audio.play("assets/generated/audio/horn-3.wav", 1.0); }
+        else { Audio.play("assets/generated/audio/horn-1.wav", 1.0); }
     }
 
     fn damage(amount: f32) {
@@ -479,28 +527,39 @@ script DriveController {
             if hits(this.moped_x, this.moped_y, 23.2, 41.7) {
                 this.vej_domi = 0.0;
                 this.moped_hit = 1.0;
+                sound_crash();
+                show_moped(0.0);
+                show_moped_boom(1.0);
                 damage(15.0);
             }
         }
         if this.vej_person == 1.0 && hits(this.person_x, this.person_y, 30.0, 22.0) {
             this.vej_person = 2.0;
+            this.person_blod = 1.0;
+            World.set_active(this.person_art, false);
+            Audio.play("assets/generated/audio/splat.wav", 1.0);
         }
         if (this.dansk_pige == 1.0 || this.dansk_pige == 2.0) && hits(this.girl_x, this.girl_y, 0.0, 0.0) {
             popup(this.pop_kill_text, this.girl_x, this.girl_y, -25.0);
             this.pop_kill = 25.0;
-            Animation.play(this.girl_art, "splat");
+            World.set_active(this.girl_art, false);
+            this.girl_blod = 1.0;
+            Audio.play("assets/generated/audio/splat.wav", 1.0);
             this.cool = this.cool - 25.0;
             this.dansk_pige = 3.0;
         }
         if (this.fetter == 1.0 || this.fetter == 2.0) && hits(this.cousin_x, this.cousin_y, 0.0, 0.0) && this.speed > 3.0 {
             popup(this.pop_kill_text, this.cousin_x, this.cousin_y, -25.0);
             this.pop_kill = 25.0;
-            Animation.play(this.cousin_art, "splat");
+            World.set_active(this.cousin_art, false);
+            this.cousin_blod = 1.0;
+            Audio.play("assets/generated/audio/splat.wav", 1.0);
             this.cool = this.cool - 25.0;
             this.fetter = 3.0;
         }
         if this.vej_kondom == 1.0 && this.condoms < 3.0 && hits(this.condom_x, this.condom_y, 9.75, 24.65) {
             this.condoms = this.condoms + 1.0;
+            Audio.play("assets/generated/audio/condom.wav", 1.0);
             this.condom_y = 600.0;
             this.vej_kondom = 0.0;
         }
@@ -509,6 +568,7 @@ script DriveController {
             this.gold_ok = 0.0;
             this.earned = this.earned + ran;
             this.gold_anim = 1.0;
+            Audio.play("assets/generated/audio/gold.wav", 1.0);
             popup(this.pop_gold_text, this.gold_x, this.gold_y, ran);
         }
         if this.gold2_ok == 1.0 && hits(this.gold2_x, this.gold2_y, 24.5, 27.25) {
@@ -516,6 +576,7 @@ script DriveController {
             this.gold2_ok = 0.0;
             this.earned = this.earned + ran;
             this.gold2_anim = 1.0;
+            Audio.play("assets/generated/audio/gold.wav", 1.0);
             popup(this.pop_gold2_text, this.gold2_x, this.gold2_y, ran);
         }
     }
@@ -526,6 +587,7 @@ script DriveController {
         // `eval("../../:slut")`, which names nothing: they dent you but never
         // end the game.
         this.traffic_boom = 1.0;
+        sound_crash();
         let amount = 30.0;
         if this.traffic_set == "GRUNERLØKKA" {
             this.energi = this.energi + amount;
@@ -545,6 +607,8 @@ script DriveController {
             this.cousin_x = 470.0;
             if random(2.0) == 0.0 { this.cousin_x = 35.0; }
             this.fetter = 1.0;
+            this.cousin_blod = 0.0;
+            World.set_active(this.cousin_art, true);
             Animation.play(this.cousin_art, "walk");
         }
         if l == this.pige_1 || l == this.pige_2 || l == this.pige_3 {
@@ -553,6 +617,8 @@ script DriveController {
             if random(2.0) == 0.0 { this.girl_x = 35.0; }
             this.girl_turn = 0.0;
             this.dansk_pige = 1.0;
+            this.girl_blod = 0.0;
+            World.set_active(this.girl_art, true);
             Animation.play(this.girl_art, "walk");
         }
         if l == 90.0 && this.vej_kondom != 1.0 {
@@ -606,6 +672,11 @@ script DriveController {
         }
 
         this.stripes_y = this.stripes_y + s;
+        // `burnerMc == 1`: the marks lie on the road.
+        if this.marks > 0.0 {
+            this.marks_y = this.marks_y + s;
+            if this.marks_y > 700.0 { this.marks = 0.0; }
+        }
 
         this.rykket = this.rykket + s;
         if this.rykket > 139.0 {
@@ -683,18 +754,29 @@ script DriveController {
         }
     }
 
-    // A tap on the cousin greets him, on the girl picks her up; two quick
-    // taps anywhere else are a burn-out.
+    // A tap on the cousin greets him, on the girl picks her up and on the BMW
+    // sounds its horn; two quick taps anywhere else are a burn-out.
     fn tap() {
         if this.phase != 1.0 { return; }
         if this.fetter == 1.0 && near(this.cousin_x, this.cousin_y, 55.0) {
             this.want_greet = true;
         } else if this.dansk_pige == 1.0 && near(this.girl_x, this.girl_y, 55.0) {
             this.want_pick = true;
+        } else if near(this.car_x, this.car_y, 45.0) {
+            this.want_horn = true;
         } else if this.since_tap < 0.35 {
             this.want_burn = true;
         }
         this.since_tap = 0.0;
+    }
+
+    // A press lasts one frame and the original's clock ticks every fifth, so a
+    // key is remembered until the tick that acts on it.
+    fn read_keys() {
+        if Input.just_pressed("Z") { this.want_greet = true; }
+        if Input.just_pressed("X") { this.want_pick = true; }
+        if Input.just_pressed("B") { this.want_burn = true; }
+        if Input.just_pressed("H") { this.want_horn = true; }
     }
 
     // `bilstyr` (1317) and its arrow-key button (1316). The original gets one
@@ -744,19 +826,24 @@ script DriveController {
         }
         // Z greets the cousin, X picks up the girl: on screen is enough.
         // Tapping them does the same.
-        let greet = Input.just_pressed("Z") || this.want_greet;
-        let pick = Input.just_pressed("X") || this.want_pick;
-        let burn = Input.just_pressed("B") || this.want_burn;
+        let greet = this.want_greet;
+        let pick = this.want_pick;
+        let burn = this.want_burn;
         this.want_greet = false;
         this.want_pick = false;
         this.want_burn = false;
+        let horn = this.want_horn;
+        this.want_horn = false;
         if this.phase == 1.0 {
+            if horn { sound_horn(); }
             if greet && this.fetter == 1.0 && this.greet_wait == 0.0 {
                 this.greet_wait = 1.0;
                 Animation.play(this.car_volla, "shout");
+                Audio.play("assets/generated/audio/greeting.wav", 1.0);
             }
             if pick && this.dansk_pige == 1.0 && this.pick == 0.0 {
                 this.pick = 1.0;
+                Audio.play("assets/generated/audio/pick-up.wav", 1.0);
             }
             if burn && this.dansk_pige != 1.0 && this.burn == 0.0 {
                 let now = floor(this.tick / 12.0);
@@ -806,7 +893,12 @@ script DriveController {
     }
 
     fn spawn_person() {
-        if this.vej_person == 0.0 { this.vej_person = 1.0; this.person_y = -30.0; }
+        if this.vej_person == 0.0 {
+            this.vej_person = 1.0;
+            this.person_y = -30.0;
+            this.person_blod = 0.0;
+            World.set_active(this.person_art, true);
+        }
     }
 
     // `dyr` comes towards you; `dyrbak` is a slow car you catch up with.
@@ -830,6 +922,8 @@ script DriveController {
     fn spawn_moped(oncoming: bool) {
         if this.vej_domi != 0.0 { return; }
         this.moped_hit = 0.0;
+        show_moped_boom(0.0);
+        show_moped(max(this.moped_look, 1.0));
         if oncoming {
             this.vej_domi = 2.0;
             this.moped_turned = true;
@@ -920,12 +1014,14 @@ script DriveController {
             if this.condoms == 0.0 {
                 this.pick_ok = false;
                 Animation.play(this.car_girl, "flipper");
+                Audio.play("assets/generated/audio/girl-no.wav", 1.0);
                 this.pick_hold = 16.0;
             } else {
                 this.pick_ok = true;
                 this.condoms = this.condoms - 1.0;
                 this.dansk_pige = 0.5;
                 World.set_active(this.girl, false);
+                Audio.play("assets/generated/audio/girl-in.wav", 1.0);
                 if this.pick_area == 3.0 || this.pick_area == 4.0 { Animation.play(this.car_girl, "ok"); this.pick_hold = 124.0; }
                 else { Animation.play(this.car_girl, "ok2"); this.pick_hold = 98.0; }
             }
@@ -980,9 +1076,30 @@ script DriveController {
         if this.burn == 0.0 { return; }
         let f = this.burn;
         if f >= 4.0 && f <= 12.0 && this.car_y < 440.0 { this.car_y = this.car_y + 10.0; }
+        if f == 15.0 {
+            // The marks and the smoke stay on the road where the tyres spun.
+            this.marks = 15.0;
+            this.marks_x = this.car_x;
+            this.marks_y = this.car_y;
+            Audio.play("assets/generated/audio/burnout.wav", 1.0);
+        }
         if f >= 15.0 && f <= 28.0 && this.car_y > 60.0 { this.car_y = this.car_y - 10.0; }
         this.burn = f + 1.0;
         if this.burn > 28.0 { this.burn = 0.0; }
+    }
+
+    // `blod` (1007) is twenty frames and stops on its empty first one.
+    fn next_blod(frame: f32) -> f32 {
+        if frame == 0.0 { return 0.0; }
+        if frame >= 19.0 { return 0.0; }
+        return frame + 1.0;
+    }
+
+    // It is solid through frame 13 and gone by frame 20.
+    fn draw_blod(anchor: Entity, art: Entity, frame: f32, x: f32, y: f32) {
+        if frame == 0.0 { place(anchor, -1000.0, -1000.0); return; }
+        place(anchor, x, y);
+        art.sprite.tint.a = clamp((20.0 - frame) / 7.0, 0.0, 1.0);
     }
 
     fn animate() {
@@ -994,6 +1111,7 @@ script DriveController {
                 this.fetter = 2.0;
                 popup(this.pop_cool_text, this.cousin_x, this.cousin_y, floor(this.bil_cool * 10.0));
                 this.pop_cool = 25.0;
+                Audio.play("assets/generated/audio/cousin.wav", 1.0);
                 if this.cousin_x > this.car_x { Animation.play(this.cousin_art, "hej"); } else { Animation.play(this.cousin_art, "greet"); }
             }
             if this.greet_wait > 15.0 { this.greet_wait = 0.0; Animation.play(this.car_volla, "idle"); }
@@ -1005,8 +1123,20 @@ script DriveController {
         }
         if this.moped_hit > 0.0 {
             this.moped_hit = this.moped_hit + 1.0;
-            if this.moped_hit > 6.0 { this.moped_hit = 0.0; this.moped_y = 600.0; }
+            show_moped_boom(this.moped_hit);
+            if this.moped_hit > 5.0 {
+                this.moped_hit = 0.0;
+                this.moped_y = 700.0;
+                show_moped_boom(0.0);
+            }
         }
+        if this.marks > 0.0 {
+            this.marks = this.marks + 1.0;
+            if this.marks > 115.0 { this.marks = 0.0; }
+        }
+        this.person_blod = next_blod(this.person_blod);
+        this.cousin_blod = next_blod(this.cousin_blod);
+        this.girl_blod = next_blod(this.girl_blod);
         if this.traffic_boom > 0.0 {
             this.traffic_boom = this.traffic_boom + 1.0;
             if this.traffic_boom > 5.0 {
@@ -1074,6 +1204,16 @@ script DriveController {
         World.set_active(this.cousin, this.fetter != 0.0);
         place(this.girl, this.girl_x, this.girl_y);
         this.girl.transform.rotation_z = -this.girl_turn * 0.0174533;
+        draw_blod(this.splat_person, this.splat_person_art, this.person_blod, this.person_x, this.person_y);
+        draw_blod(this.splat_cousin, this.splat_cousin_art, this.cousin_blod, this.cousin_x, this.cousin_y);
+        draw_blod(this.splat_girl, this.splat_girl_art, this.girl_blod, this.girl_x, this.girl_y);
+        if this.marks > 0.0 {
+            // 80%, fading from the clip's frame 94 to 115.
+            place(this.burner, this.marks_x, this.marks_y);
+            this.burner_art.sprite.tint.a = 0.8 * clamp((115.0 - this.marks) / 21.0, 0.0, 1.0);
+        } else {
+            place(this.burner, -1000.0, -1000.0);
+        }
         place(this.car, this.car_x, this.car_y);
         place(this.moped, this.moped_x, this.moped_y);
         if this.moped_turned { this.moped.transform.rotation_z = 3.14159; } else { this.moped.transform.rotation_z = 0.0; }
@@ -1110,6 +1250,7 @@ script DriveController {
         }
         if !this.running { return; }
         read_touch(dt);
+        read_keys();
         this.clock = this.clock + dt;
         var steps = 0.0;
         while this.clock >= 1.0 / 12.0 && steps < 4.0 {

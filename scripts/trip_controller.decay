@@ -10,7 +10,8 @@
 //
 // `workshop.view` says which of these covers the stage: 0 workshop,
 // 1 showroom, 2 dialog, 3 map, 4 drive, 5 game over, 6 status, 7 "Bhaias
-// Verksted" (the arrival, 755-793). The drive
+// Verksted" (the arrival, 755-793), 8 the highscore name page (625), 9 the
+// highscore list (635). The drive
 // itself is the drive controller's: this raises `drive.ticket` and waits for
 // `drive.result_ticket` to match it.
 //
@@ -65,6 +66,13 @@ script TripController {
     var status: Entity = null;
     var status_text: Entity = null;
     var status_go: Entity = null;
+    var entry: Entity = null;
+    var entry_name: Entity = null;
+    var entry_input: Entity = null;
+    var entry_send: Entity = null;
+    var shown_name: String = "-";
+    var hiscore: Entity = null;
+    var hiscore_next: Entity = null;
 
     fn start() {
         this.broke = World.find("Trip Broke");
@@ -99,6 +107,12 @@ script TripController {
         this.status = World.find("Trip Status");
         this.status_text = World.find("Status Text");
         this.status_go = World.find("Status Go");
+        this.entry = World.find("Trip Hiscore Entry");
+        this.entry_name = World.find("Hiscore Name");
+        this.entry_input = World.find("Hiscore Input");
+        this.entry_send = World.find("Hiscore Send");
+        this.hiscore = World.find("Trip Hiscore List");
+        this.hiscore_next = World.find("Hiscore Next");
 
         // Frame 202 (`initGame`): level 1 from Grønland, `energi = 1`, no cred.
         Game.set("trip.level", 1.0);
@@ -204,10 +218,101 @@ script TripController {
         World.set_active(this.over, value == 5.0);
         World.set_active(this.status, value == 6.0);
         World.set_active(this.arrival, value == 7.0);
+        World.set_active(this.entry, value == 8.0);
+        World.set_active(this.hiscore, value == 9.0);
         // 946 has no shadow (61) under the BMW; the garage's `bil` does.
         World.set_active(this.shadow, value != 7.0);
         if value == 3.0 { show_map(); }
         if value == 6.0 { show_status(); }
+        if value == 9.0 { show_hiscore(); }
+    }
+
+    // `stopAllSounds`, then the loop the new screen starts.
+    fn music(clip: String) {
+        Audio.stop_all();
+        Audio.loop(clip, 1.0);
+    }
+
+    // The map (606) starts the title's music again.
+    fn open_map() {
+        music("assets/generated/audio/music-title.wav");
+        show(3.0);
+    }
+
+    // ---- highscore ---------------------------------------------------------
+    //
+    // 616-694 asked NRK's server for `laveste_poeng` and sent the name there.
+    // The five best live in this player's save instead: `hi.name.N`,
+    // `hi.cool.N` and `hi.money.N`, 1 the best.
+
+    fn best(row: f32) -> f32 {
+        return Save.number("hi.cool." + digit_name(row), 0.0);
+    }
+
+    // 682: `if (cool > laveste_poeng) gotoAndStop(625)`, else the list.
+    fn open_hiscore() {
+        if Game.get("game.cool", 0.0) > best(5.0) {
+            Ui.set_input_text(this.entry_input, Save.text("hi.last", ""));
+            this.shown_name = "-";
+            show(8.0);
+        } else {
+            show(9.0);
+        }
+    }
+
+    // What is typed goes in field 813, which starts as `<skriv her>`.
+    fn show_name() {
+        let typed = Ui.input_text(this.entry_input);
+        if typed == this.shown_name { return; }
+        this.shown_name = typed;
+        if typed == "" { Ui.set_text(this.entry_name, "<skriv her>"); } else { Ui.set_text(this.entry_name, typed); }
+    }
+
+    // 821 sends only once the name is no longer `<skriv her>`.
+    fn send_hiscore() {
+        let name = Ui.input_text(this.entry_input);
+        if name == "" { return; }
+        let cool = Game.get("game.cool", 0.0);
+        var row = 5.0;
+        while row > 1.0 && best(row - 1.0) < cool {
+            let to = digit_name(row);
+            let from = digit_name(row - 1.0);
+            Save.set_text("hi.name." + to, Save.text("hi.name." + from, ""));
+            Save.set_number("hi.cool." + to, best(row - 1.0));
+            Save.set_number("hi.money." + to, Save.number("hi.money." + from, 0.0));
+            row = row - 1.0;
+        }
+        let at = digit_name(row);
+        Save.set_text("hi.name." + at, name);
+        Save.set_number("hi.cool." + at, cool);
+        Save.set_number("hi.money." + at, Game.get("workshop.money", 0.0));
+        Save.set_text("hi.last", name);
+        show(9.0);
+    }
+
+    // 635 and `setFaces` (674). A row nobody has reached yet stays blank.
+    fn show_hiscore() {
+        var row = 1.0;
+        while row <= 5.0 {
+            let n = digit_name(row);
+            let cool = best(row);
+            let taken = cool > 0.0;
+            let name = World.find("Hiscore Name " + n);
+            let cred = World.find("Hiscore Cred " + n);
+            let money = World.find("Hiscore Money " + n);
+            World.set_active(name, taken);
+            World.set_active(cred, taken);
+            World.set_active(money, taken);
+            Ui.set_text(name, Save.text("hi.name." + n, ""));
+            Ui.set_number(cred, cool);
+            Ui.set_number(money, Save.number("hi.money." + n, 0.0));
+            var tier = 1.0;
+            while tier <= 5.0 {
+                World.set_active(World.find("Hiscore Face " + n + " " + digit_name(tier)), taken && tier == status_tier(cool));
+                tier = tier + 1.0;
+            }
+            row = row + 1.0;
+        }
     }
 
     fn show_map() {
@@ -228,13 +333,18 @@ script TripController {
     }
 
     // Frame 529: the tier is cool < 200, < 600, < 1200, < 2500, and the rest.
-    fn show_status() {
-        let cool = Game.get("game.cool", 0.0);
+    fn status_tier(cool: f32) -> f32 {
         var tier = 5.0;
         if cool < 2500.0 { tier = 4.0; }
         if cool < 1200.0 { tier = 3.0; }
         if cool < 600.0 { tier = 2.0; }
         if cool < 200.0 { tier = 1.0; }
+        return tier;
+    }
+
+    fn show_status() {
+        let cool = Game.get("game.cool", 0.0);
+        let tier = status_tier(cool);
         if this.shown_status != null { World.set_active(this.shown_status, false); }
         if tier == 1.0 { this.shown_status = World.find("Trip Status 1"); }
         if tier == 2.0 { this.shown_status = World.find("Trip Status 2"); }
@@ -251,6 +361,8 @@ script TripController {
     // opens with the repair question when a drive has just ended.
     fn arrive() {
         Game.set("trip.car_driven", 1.0);
+        Audio.stop_all();
+        Audio.play("assets/generated/audio/arrival.wav", 1.0);
         show(7.0);
         Sequence.play(this.arrival, "arrive");
         Sequence.restart(this.arrival);
@@ -259,6 +371,8 @@ script TripController {
     fn arrived() {
         Sequence.stop(this.arrival);
         Game.set("trip.car_driven", 0.0);
+        // Frame 721 starts the workshop's loop under the end of the arrival.
+        Audio.loop("assets/generated/audio/music-garage.wav", 1.0);
         show(0.0);
         back_in_garage();
     }
@@ -267,6 +381,7 @@ script TripController {
         this.leaving = true;
         World.set_active(this.cruise, false);
         Game.set("trip.car_driven", 1.0);
+        Audio.play("assets/generated/audio/drive-away.mp3", 1.0);
         Sequence.play(this.leave, "leave");
         Sequence.restart(this.leave);
     }
@@ -279,7 +394,7 @@ script TripController {
         shadow.transform.position.x = 0.0;
         shadow.transform.position.y = 0.0;
         Game.set("trip.car_driven", 0.0);
-        show(3.0);
+        open_map();
     }
 
     // Frame 722 with `repairok == 1` opens `repair_car`: "respect" when the
@@ -428,6 +543,9 @@ script TripController {
         layout_map_go(unit);
         hit(this.over_go, 382.35, 471.05, 111.0, 22.0, unit);
         hit(this.status_go, 382.35, 471.05, 111.0, 22.0, unit);
+        hit(this.entry_input, 264.55, 364.35, 221.4, 28.55, unit);
+        hit(this.entry_send, 360.392, 474.504, 134.178, 23.391, unit);
+        hit(this.hiscore_next, 385.95, 474.5, 111.0, 22.0, unit);
     }
 
     fn refresh_map_numbers() {
@@ -445,6 +563,8 @@ script TripController {
         this.state = next_state(this.state);
         Game.set("trip.level", this.level);
         Game.set("trip.district", this.district);
+        // Frame 794: `stopAllSounds`. The drive starts its own music at 806.
+        Audio.stop_all();
         this.ticket = Game.get("drive.ticket", 0.0) + 1.0;
         Game.set("drive.ticket", this.ticket);
         show(4.0);
@@ -500,9 +620,12 @@ script TripController {
                 let result = Game.get("drive.result", 0.0);
                 this.repair_due = true;
                 if result == 2.0 {
+                    // 810, then 523: GAME OVER plays the garage tune once.
+                    Audio.stop_all();
+                    Audio.play("assets/generated/audio/music-garage.wav", 1.0);
                     show(5.0);
                 } else if is_level_complete(this.state) {
-                    show(3.0);
+                    open_map();
                 } else {
                     arrive();
                 }
@@ -512,8 +635,16 @@ script TripController {
         } else if this.view == 5.0 {
             if Ui.is_pressed(this.over_go) { show(6.0); }
         } else if this.view == 6.0 {
-            // 659 goes on to the highscore list, which is not cut yet.
-            if Ui.is_pressed(this.status_go) { Scene.go("title.scene.json"); }
+            // 659: on to the highscore (616).
+            if Ui.is_pressed(this.status_go) { open_hiscore(); }
+        } else if this.view == 8.0 {
+            show_name();
+            if Ui.is_pressed(this.entry_send) || Ui.submitted(this.entry_input) { send_hiscore(); }
+        } else if this.view == 9.0 {
+            if Ui.is_pressed(this.hiscore_next) {
+                Audio.stop_all();
+                Scene.go("title.scene.json");
+            }
         }
     }
 }

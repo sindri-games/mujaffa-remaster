@@ -108,8 +108,8 @@ Mujaffa's own sprite carries a second copy of that performance on a 66-frame
 loop. It is held at its setup frame, because the main timeline draws the moving
 mouth and arm over the top of it either way.
 
-**Not yet recovered:** the opening's music and speech audio, and the driving
-sequence between the title and the workshop.
+The opening's music and Mujaffa's welcome are cut by `swf_sounds.py`; see
+`docs/sound.md`.
 
 ### Colour is part of the evidence
 
