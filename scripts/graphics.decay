@@ -1,0 +1,48 @@
+// The illustration represents the factory car. Restore the live layer stack
+// whenever a customization or preview needs it, without changing fitted parts.
+script Graphics {
+    var enabled_hd: bool = false;
+    var illustrated: bool = false;
+
+    fn stock() -> bool {
+        return Game.get("workshop.paint.red", 0.0) == 0.0 &&
+            Game.get("workshop.paint.green", 52.0) == 52.0 &&
+            Game.get("workshop.paint.blue", 156.0) == 156.0 &&
+            Game.get("workshop.paint.mixing", 0.0) == 0.0 &&
+            Game.get("workshop.stripe", 0.0) == 0.0 &&
+            Game.get("workshop.spoiler", 0.0) == 0.0 &&
+            Game.get("workshop.exhaust", 0.0) == 0.0 &&
+            Game.get("workshop.rims", 0.0) == 0.0 &&
+            Game.get("workshop.tyres", 0.0) == 0.0 &&
+            Game.get("workshop.windows", 0.0) == 0.0 &&
+            Game.get("workshop.sunroof", 0.0) == 0.0 &&
+            Game.get("workshop.interior", 0.0) == 0.0 &&
+            Game.get("workshop.trinket", 0.0) == 0.0 &&
+            Game.get("workshop.plate", 0.0) == 0.0 &&
+            Game.get("workshop.plate.editing", 0.0) == 0.0;
+    }
+
+    fn select_car(value: bool) {
+        this.illustrated = value;
+        World.set_active(World.find("HD garage-parts"), !value);
+        World.set_active(World.find("HD coupe"), value);
+        World.set_active(World.find("HD drive-parts"), !value);
+        World.set_active(World.find("HD overhead"), value);
+    }
+
+    fn use_illustration() -> bool {
+        let view = Game.get("workshop.view", 0.0);
+        return this.enabled_hd && view != 1.0 && view != 7.0 && stock();
+    }
+
+    fn start() {
+        this.enabled_hd = Save.number("graphics.remastered", 1.0) > 0.0;
+        World.set_active(World.find("HD garage"), this.enabled_hd);
+        select_car(use_illustration());
+    }
+
+    fn update(dt: f32) {
+        let show = use_illustration();
+        if show != this.illustrated { select_car(show); }
+    }
+}

@@ -163,6 +163,18 @@ def hit_button(entity_id, name, rect, label, disabled=False):
     return entity
 
 
+def graphics_menu():
+    return [
+        stage_sprite("hd-" + key, "HD " + key, f"assets/remaster/{key}.png",
+                     rect, 70, disabled=key != "settings")
+        for key, rect in (
+            ("settings", (10, 461, 146, 32)),
+            ("classic", (10, 395, 200, 62)),
+            ("remastered", (10, 395, 200, 62)),
+        )
+    ]
+
+
 def build(manifest: dict) -> dict:
     entities = [camera()]
     stage_rect = [0.0, 0.0, STAGE, STAGE]
@@ -231,7 +243,7 @@ def build(manifest: dict) -> dict:
     return {
         "format_version": 10,
         "metadata": {"name": "Mujaffa Classic Title"},
-        "entities": entities,
+        "entities": entities + graphics_menu(),
     }
 
 
