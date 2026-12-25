@@ -10,6 +10,35 @@
 // five instruction pages, reached by the same Next and Previous buttons the
 // original reaches them with.
 script Title {
+    var settings_open: bool = false;
+    var remastered: bool = true;
+
+    fn settings(open: bool) {
+        this.settings_open = open;
+        World.set_active(World.find("HD settings"), this.page == 0.0);
+        World.set_active(World.find("HD classic"), open && !this.remastered);
+        World.set_active(World.find("HD remastered"), open && this.remastered);
+    }
+
+    fn graphics_input() {
+        if !Pointer.inside || !Pointer.just_pressed("Left") { return; }
+        let unit = 0.004 * min(Viewport.aspect, 1.0);
+        let x = Pointer.overlay_x / unit + 250.0;
+        let y = 250.0 - Pointer.overlay_y / unit;
+        if x >= 10.0 && x <= 156.0 && y >= 461.0 && y <= 493.0 {
+            settings(!this.settings_open);
+            return;
+        }
+        if this.settings_open && x >= 10.0 && x <= 210.0 && y >= 419.0 && y <= 457.0 {
+            this.remastered = x >= 110.0;
+            if this.remastered { Save.set_number("graphics.remastered", 1.0); }
+            else { Save.set_number("graphics.remastered", 0.0); }
+            settings(true);
+            return;
+        }
+        if this.settings_open { settings(false); }
+    }
+
     var page: f32 = 0.0;
 
     var title_screen: Entity = null;
@@ -94,6 +123,7 @@ script Title {
         this.play_down = World.find("Instructions Start Down");
 
         layout();
+        this.remastered = Save.number("graphics.remastered", 1.0) > 0.0;
         show(0.0);
         this.heard = Game.can_quit || Game.get("title.heard", 0.0) > 0.0;
         if this.heard { welcome(); }
@@ -165,6 +195,7 @@ script Title {
 
     fn show(value: f32) {
         this.page = value;
+        settings(false);
         let titled = value == 0.0;
         World.set_active(this.title_screen, titled);
         World.set_active(this.arm, titled);
@@ -194,6 +225,7 @@ script Title {
         draw_control(this.play, this.play_up, this.play_over, this.play_down, this.page == 5.0);
 
         if this.page == 0.0 {
+            graphics_input();
             // ScreenUi reports a click on release. Keep that normal path, but
             // also honor the pointer-down inside the original hit rectangle.
             // This makes the recovered Flash control work consistently for

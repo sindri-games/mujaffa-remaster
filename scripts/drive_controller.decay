@@ -49,6 +49,10 @@ script DriveController {
     var last_burn: f32 = -100.0;
 
     // Road furniture.
+    var scenery_y: f32 = 0.0;
+    var scenery: bool = false;
+    var north: Entity = null;
+    var south: Entity = null;
     var stripes_y: f32 = 224.5;
     var vej_over: f32 = 0.0; var crossing_y: f32 = 1037.25;
     var vej_over2: f32 = 0.0; var junction_y: f32 = 975.3;
@@ -132,6 +136,8 @@ script DriveController {
 
     fn start() {
         this.root = World.find("Drive");
+        this.north = World.find("HD north");
+        this.south = World.find("HD south");
         this.stripes = World.find("Drive Stripes");
         this.crossing = World.find("Drive Crossing");
         this.junction = World.find("Drive Junction");
@@ -357,6 +363,12 @@ script DriveController {
 
         this.car_x = 314.55; this.car_y = 358.7; this.horz = 0.0; this.vert = 0.0; this.friction = 0.0;
         this.burn = 0.0; this.last_burn = -100.0;
+        this.scenery_y = 0.0;
+        this.scenery = this.district == 1.0 && Save.number("graphics.remastered", 1.0) > 0.0;
+        World.set_active(World.find("HD district"), this.scenery);
+        World.set_active(World.find("HD dashes"), this.scenery);
+        World.set_active(World.find("Drive Road"), !this.scenery);
+        World.set_active(World.find("Drive Stripes Art"), !this.scenery);
         this.stripes_y = 224.5;
         this.crossing_y = 1037.25; this.junction_y = 975.3;
         this.condom_x = 347.3; this.condom_y = 577.7;
@@ -677,6 +689,10 @@ script DriveController {
             if this.person_y > 650.0 { this.vej_person = 0.0; }
         }
 
+        // The street repeats every 1000 stage pixels, independently of the
+        // original dashed line cycle and the junction spawn counter.
+        this.scenery_y = this.scenery_y + s;
+        if this.scenery_y >= 1000.0 { this.scenery_y = this.scenery_y - 1000.0; }
         this.stripes_y = this.stripes_y + s;
         // `burnerMc == 1`: the marks lie on the road.
         if this.marks > 0.0 {
@@ -1240,6 +1256,10 @@ script DriveController {
 
     // ---- drawing -------------------------------------------------------------
     fn draw() {
+        if this.scenery {
+            place(this.south, 250.0, 250.0 + this.scenery_y);
+            place(this.north, 250.0, this.scenery_y - 750.0);
+        }
         place(this.stripes, 244.4, this.stripes_y);
         place(this.crossing, 252.0, this.crossing_y);
         place(this.junction, 262.0, this.junction_y);

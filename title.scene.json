@@ -1683,6 +1683,128 @@
           "enabled": true
         }
       }
+    },
+    {
+      "id": "hd-settings",
+      "name": "HD settings",
+      "transform_3d": {
+        "position": [
+          -3.34,
+          -4.54,
+          -4.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          2.92,
+          0.64,
+          1.0
+        ]
+      },
+      "components": {
+        "sindri.sprite": {
+          "texture": "assets/remaster/settings.png",
+          "tint": [
+            1.0,
+            1.0,
+            1.0,
+            1.0
+          ],
+          "layer": 70
+        },
+        "sindri.tags": {
+          "tags": [
+            "classic-title",
+            "fixed-500-stage"
+          ]
+        }
+      }
+    },
+    {
+      "id": "hd-classic",
+      "name": "HD classic",
+      "transform_3d": {
+        "position": [
+          -2.8,
+          -3.52,
+          -4.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          4.0,
+          1.24,
+          1.0
+        ]
+      },
+      "components": {
+        "sindri.sprite": {
+          "texture": "assets/remaster/classic.png",
+          "tint": [
+            1.0,
+            1.0,
+            1.0,
+            1.0
+          ],
+          "layer": 70
+        },
+        "sindri.tags": {
+          "tags": [
+            "classic-title",
+            "fixed-500-stage"
+          ]
+        }
+      },
+      "disabled": true
+    },
+    {
+      "id": "hd-remastered",
+      "name": "HD remastered",
+      "transform_3d": {
+        "position": [
+          -2.8,
+          -3.52,
+          -4.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          4.0,
+          1.24,
+          1.0
+        ]
+      },
+      "components": {
+        "sindri.sprite": {
+          "texture": "assets/remaster/remastered.png",
+          "tint": [
+            1.0,
+            1.0,
+            1.0,
+            1.0
+          ],
+          "layer": 70
+        },
+        "sindri.tags": {
+          "tags": [
+            "classic-title",
+            "fixed-500-stage"
+          ]
+        }
+      },
+      "disabled": true
     }
   ]
 }

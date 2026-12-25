@@ -8,6 +8,20 @@ Norwegian 1.6 SWF is recovered and reproduced before presentation is redesigned.
 The original SWF is reference material and must never be copied into exported
 builds.
 
+## Graphics
+
+Open **Innstillinger → Grafikk** on the title screen. The game remembers
+your choice on this device.
+
+- **Remastret** (default) adds an illustrated workshop, a stock blue BMW
+  and a scrolling street in Grønland. The showroom, arrival and other
+  districts retain their original environments.
+- **Klassisk** uses the original artwork throughout the game.
+
+Both modes share the same controls, purchases and driving rules. Custom paint
+and visible upgrades switch the car to its original layered artwork so your
+changes stay visible. The illustrated street and workshop remain in place.
+
 ## Development model
 
 Keep the two repositories as sibling checkouts:
